@@ -1,5 +1,5 @@
 // ضع هنا رابط الخادم بعد رفعه على Render، ومعرّف البوت بدون @
-const SERVER_URL = 'https://saytara-i4sv.onrender.com/';
+const SERVER_URL = 'https://saytara-i4sv.onrender.com';
 const BOT_USERNAME = 'SaytaraothmanBot';
 
 const tg = window.Telegram?.WebApp;
