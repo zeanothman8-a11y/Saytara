@@ -1,6 +1,6 @@
 // ضع هنا رابط الخادم بعد رفعه على Render، ومعرّف البوت بدون @
-const SERVER_URL = 'https://YOUR-RENDER-APP.onrender.com';
-const BOT_USERNAME = 'YOUR_BOT_USERNAME';
+const SERVER_URL = 'https://ai-contract-auditor.onrender.com/';
+const BOT_USERNAME = 'SaytaraothmanBot';
 
 const tg = window.Telegram?.WebApp;
 if (tg) {
