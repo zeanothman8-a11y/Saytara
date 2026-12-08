@@ -1,0 +1,14 @@
+alliance-war-tma/
+├── client/                  # واجهة اللعبة (تُنشر على Vercel أو Cloudflare Pages)
+│   ├── index.html           # الصفحة الرئيسية + استدعاء Telegram WebApp SDK
+│   ├── style.css            # تنسيقات الواجهة المتوافقة مع شاشة الهاتف
+│   ├── app.js               # منطق الخريطة التفاعلية، الاتصال بالخادم، وإعلانات AdsGram
+│   └── assets/              # صور القلاع والأيقونات
+├── server/                  # الخادم وبوت تلغرام (يُنشر على Render أو Koyeb)
+│   ├── index.js             # نقطة التشغيل الرئيسية (Express + Socket.io + Bot)
+│   ├── bot.js               # أوامر بوت تلغرام، روابط الدعوة، وإشعارات الهجوم
+│   ├── db.js                # الاتصال بقاعدة البيانات (PostgreSQL)
+│   ├── schema.sql           # ملف إنشاء الجداول
+│   ├── package.json         # مكتبات المشروع
+│   └── .env.example         # نموذج المفاتيح السرية (لا ترفع .env الحقيقي على GitHub)
+└── .gitignore               # لمنع رفع node_modules وملف .env
