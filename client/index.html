@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>سيطرة - حرب التحالفات</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+  <script src="https://sad.adsgram.ai/js/sad.min.js"></script>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="hud">
+      <div class="hud-left">
+        <div class="stat">🪙 <span id="gold">0</span></div>
+        <div class="stat">⚡ <span id="energy">0</span>/<span id="max-energy">10</span></div>
+        <div class="stat">💣 <span id="catapults">0</span></div>
+      </div>
+      <div class="hud-right">
+        <span id="clan-badge" class="clan-badge">بدون تحالف</span>
+        <span id="player-name" class="player-name">قائد</span>
+      </div>
+    </header>
+
+    <div id="rush-banner" class="rush-banner hidden">
+      🔥 <strong>ساعة الذروة مفعّلة!</strong> غنائم الذهب مضاعفة 2x الآن
+    </div>
+
+    <main class="content">
+      <!-- تبويب الخريطة التكتيكية -->
+      <section id="tab-map" class="tab-panel active">
+        <div class="map-header">
+          <h2>🗺️ خريطة السيطرة الحية</h2>
+          <span class="map-hint">اضغط على أي قلعة للهجوم أو التعزيز</span>
+        </div>
+        <div class="map-frame">
+          <svg id="tactical-map" viewBox="0 0 600 440" preserveAspectRatio="xMidYMid meet">
+            <defs>
+              <radialGradient id="mapBg" cx="50%" cy="50%" r="70%">
+                <stop offset="0%" stop-color="#1e293b" />
+                <stop offset="100%" stop-color="#0b1120" />
+              </radialGradient>
+              <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+                <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(148,163,184,0.06)" stroke-width="1"/>
+              </pattern>
+            </defs>
+            <rect width="600" height="440" fill="url(#mapBg)" rx="16" />
+            <rect width="600" height="440" fill="url(#grid)" rx="16" />
+            <!-- نهر وتضاريس جمالية -->
+            <path d="M 0 165 Q 160 130 300 215 T 600 280" fill="none" stroke="rgba(56,189,248,0.16)" stroke-width="16" stroke-linecap="round"/>
+            <path d="M 0 165 Q 160 130 300 215 T 600 280" fill="none" stroke="rgba(56,189,248,0.35)" stroke-width="2" stroke-dasharray="8 6"/>
+            <g id="map-paths"></g>
+            <g id="map-nodes"></g>
+          </svg>
+        </div>
+        <div class="mini-status">
+          <span>⚔️ قوة الضربة: <strong id="stat-power">25</strong></span>
+          <span id="double-loot-badge" class="boost-off">✨ غنائم مضاعفة: غير مفعّل</span>
+        </div>
+      </section>
+
+      <!-- تبويب التحالفات والمتصدرين -->
+      <section id="tab-clans" class="tab-panel">
+        <div id="my-clan-box" class="card"></div>
+        <div id="create-clan-box" class="card">
+          <h3>🛡️ أنشئ تحالفك الخاص</h3>
+          <div class="form-row">
+            <input id="clan-name-input" type="text" placeholder="اسم التحالف (مثال: صقور الشام)" maxlength="30" />
+            <input id="clan-tag-input" type="text" placeholder="الرمز (SYR)" maxlength="5" />
+          </div>
+          <div class="color-row">
+            <span>لون الراية:</span>
+            <input id="clan-color-input" type="color" value="#3b82f6" />
+            <button id="btn-create-clan" class="btn btn-primary">تأسيس التحالف</button>
+          </div>
+        </div>
+        <h3 class="section-title">🏆 لوحة المتصدرين والتحالفات</h3>
+        <div id="clans-list" class="list-stack"></div>
+      </section>
+
+      <!-- تبويب الترقيات -->
+      <section id="tab-upgrades" class="tab-panel">
+        <h3 class="section-title">⚒️ تطوير الجيش والقدرات</h3>
+        <div class="list-stack">
+          <div class="upgrade-card">
+            <div>
+              <h4>⚔️ تقوية السلاح (+10 ضرر)</h4>
+              <p>يزيد الضرر الأساسي ضد أسوار القلاع</p>
+            </div>
+            <button class="btn btn-gold" onclick="buyUpgrade('attack_power')">ترقية (<span id="cost-power">100</span> 🪙)</button>
+          </div>
+          <div class="upgrade-card">
+            <div>
+              <h4>⚡ توسيع مخزون الطاقة (+2 حد أقصى)</h4>
+              <p>يسمح بتخزين طاقة أكبر للمعارك المتواصلة</p>
+            </div>
+            <button class="btn btn-gold" onclick="buyUpgrade('max_energy')">ترقية (<span id="cost-energy">150</span> 🪙)</button>
+          </div>
+          <div class="upgrade-card">
+            <div>
+              <h4>💣 تجهيز منجنيق ناري (+1)</h4>
+              <p>يضرب القلعة بضعف الضرر (2x)</p>
+            </div>
+            <button class="btn btn-gold" onclick="buyUpgrade('buy_catapult')">تجهيز (80 🪙)</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- تبويب الإمدادات والمهام (محرك الأرباح الطبيعي) -->
+      <section id="tab-supplies" class="tab-panel">
+        <h3 class="section-title">🎁 إمدادات المعركة المجانية</h3>
+        <div class="list-stack">
+          <div class="supply-card">
+            <div>
+              <h4>⚡ شحن طاقة فوري (+5 ⚡)</h4>
+              <p>تعبئة سريعة للعودة للمعركة فوراً</p>
+            </div>
+            <button class="btn btn-primary" onclick="claimAdReward('energy_refill')">تفعيل 🎬</button>
+          </div>
+          <div class="supply-card">
+            <div>
+              <h4>💣 منجنيق ناري مجاني (+1 💣)</h4>
+              <p>وفّر ذهبك واحصل على ضربة مدمرة 2x</p>
+            </div>
+            <button class="btn btn-gold" onclick="claimAdReward('free_catapult')">استلام 🎬</button>
+          </div>
+          <div class="supply-card">
+            <div>
+              <h4>✨ مضاعفة الغنائم 2x (15 دقيقة)</h4>
+              <p>ضاعف أرباح الذهب من كل هجوم تشنه</p>
+            </div>
+            <button class="btn btn-emerald" onclick="claimAdReward('double_loot')">تفعيل 🎬</button>
+          </div>
+          <div class="supply-card highlight-card">
+            <div>
+              <h4>👥 ادعُ قائداً جديداً (+75 🪙 +2 ⚡)</h4>
+              <p>شارك رابط تحالفك واربح مع كل صديق ينضم</p>
+            </div>
+            <button id="btn-invite" class="btn btn-primary">دعوة</button>
+          </div>
+        </div>
+
+        <h3 class="section-title" style="margin-top: 16px;">📜 مهام الحلفاء والشركاء</h3>
+        <div id="tasks-list" class="list-stack"></div>
+      </section>
+    </main>
+
+    <!-- نافذة تفاصيل القلعة -->
+    <div id="region-modal" class="modal hidden">
+      <div class="modal-card">
+        <button id="close-modal" class="close-btn">✕</button>
+        <div id="modal-body"></div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+
+    <nav class="bottom-nav">
+      <button class="nav-btn active" data-tab="tab-map">🗺️<span>الخريطة</span></button>
+      <button class="nav-btn" data-tab="tab-clans">🛡️<span>التحالفات</span></button>
+      <button class="nav-btn" data-tab="tab-upgrades">⚒️<span>الترقيات</span></button>
+      <button class="nav-btn" data-tab="tab-supplies">🎁<span>الإمدادات</span></button>
+    </nav>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
