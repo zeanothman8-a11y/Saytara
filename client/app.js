@@ -1,7 +1,7 @@
 // ضع رابط الخادم على Render ومعرّف البوت ومعرّف AdsGram هنا
 const SERVER_URL = 'https://saytara-i4sv.onrender.com';
 const BOT_USERNAME = 'SaytaraothmanBot';
-const ADSGRAM_BLOCK_ID = '60607';
+const ADSGRAM_BLOCK_ID = '64721';
 
 const tg = window.Telegram?.WebApp;
 if (tg) {
