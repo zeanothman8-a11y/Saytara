@@ -15,6 +15,40 @@ const io = new Server(server, { cors: { origin: '*' } });
 
 const ENERGY_REGEN_MS = 3 * 60 * 1000; // +1 طاقة كل 3 دقائق
 
+const SERVER_MESSAGES = {
+  en: {
+    reload: 'Please reload the game',
+    not_found: 'Region not found',
+    reinforce_own_only: 'You can only reinforce your own clan castles!',
+    need_gold_reinforce: 'You need 40 gold to reinforce walls',
+    already_owned: 'Your clan already controls this castle!',
+    throne_clan_req: 'Join or create a clan and capture a neighboring castle before attacking the Central Throne!',
+    throne_neighbor_req: 'Capture a neighboring castle before attacking the Central Throne!',
+    no_energy: 'Out of energy! Refill in Supplies or wait for auto-regen.',
+    no_catapult: 'No catapults left! Get a free one in Supplies.',
+    solo_raid_bonus: 'Castle walls breached! +20 bonus gold (Join a clan to capture castles)',
+    attack_error: 'Error executing attack'
+  },
+  ar: {
+    reload: 'يرجى إعادة تحميل اللعبة',
+    not_found: 'المنطقة غير موجودة',
+    reinforce_own_only: 'يمكنك فقط تعزيز قلاع تحالفك!',
+    need_gold_reinforce: 'تحتاج 40 ذهب لتعزيز الأسوار',
+    already_owned: 'هذه القلعة تحت سيطرة تحالفك بالفعل!',
+    throne_clan_req: 'انضم لتحالف واحتل قلعة مجاورة قبل مهاجمة العرش المركزي!',
+    throne_neighbor_req: 'لا يمكنك مهاجمة العرش المركزي قبل السيطرة على قلعة مجاورة له!',
+    no_energy: 'طاقتك نفدت! اشحنها مجاناً من الإمدادات أو انتظر التجدد التلقائي.',
+    no_catapult: 'لا تملك منجنيقاً! احصل على منجنيق مجاني من الإمدادات.',
+    solo_raid_bonus: 'تم اختراق الأسوار! +20 ذهب إضافي (انضم لتحالف لاحتلال القلاع)',
+    attack_error: 'حدث خطأ أثناء تنفيذ الهجوم'
+  }
+};
+
+function msg(lang, key) {
+  const l = lang === 'ar' ? 'ar' : 'en';
+  return SERVER_MESSAGES[l][key] || SERVER_MESSAGES.en[key];
+}
+
 function isRushHour() {
   const rushHour = parseInt(process.env.RUSH_HOUR_UTC || '18', 10);
   const currentHour = new Date().getUTCHours();
@@ -88,7 +122,7 @@ app.post('/api/user/sync', async (req, res) => {
       `INSERT INTO users (telegram_id, username, first_name)
        VALUES ($1, $2, $3)
        ON CONFLICT (telegram_id) DO UPDATE SET username = EXCLUDED.username, first_name = EXCLUDED.first_name`,
-      [telegram_id, username || null, first_name || 'قائد']
+      [telegram_id, username || null, first_name || 'Commander']
     );
     const user = await getFullUser(telegram_id);
     res.json(user);
@@ -194,7 +228,7 @@ app.post('/api/shop/upgrade', async (req, res) => {
   }
 });
 
-// مكافآت AdsGram الطبيعية (إمدادات مجانية للاعب = أرباح إعلانية لك)
+// مكافآت AdsGram الاختيارية
 app.post('/api/rewards/adsgram', async (req, res) => {
   const { telegram_id, reward_type } = req.body;
   try {
@@ -270,23 +304,23 @@ app.post('/api/tasks/complete', async (req, res) => {
   }
 });
 
-// منطق الهجوم والدفاع اللحظي
+// منطق الهجوم والدفاع اللحظي (يدعم الهجوم الفردي فوراً بدون إجبار على التحالف)
 io.on('connection', (socket) => {
-  socket.on('attack_region', async ({ telegram_id, region_id, attack_type = 'light' }) => {
+  socket.on('attack_region', async ({ telegram_id, region_id, attack_type = 'light', lang = 'en' }) => {
     try {
       const user = await getFullUser(telegram_id);
-      if (!user) return socket.emit('action_error', { message: 'يرجى إعادة تحميل اللعبة' });
+      if (!user) return socket.emit('action_error', { message: msg(lang, 'reload') });
 
       const regRes = await pool.query('SELECT * FROM regions WHERE id = $1', [region_id]);
       const region = regRes.rows[0];
-      if (!region) return socket.emit('action_error', { message: 'المنطقة غير موجودة' });
+      if (!region) return socket.emit('action_error', { message: msg(lang, 'not_found') });
 
       // تعزيز الأسوار إذا كانت القلعة تابعة لتحالف اللاعب
       if (attack_type === 'reinforce') {
         if (!user.clan_id || region.owner_clan_id !== user.clan_id) {
-          return socket.emit('action_error', { message: 'يمكنك فقط تعزيز قلاع تحالفك!' });
+          return socket.emit('action_error', { message: msg(lang, 'reinforce_own_only') });
         }
-        if (user.gold < 40) return socket.emit('action_error', { message: 'تحتاج 40 ذهب لتعزيز الأسوار' });
+        if (user.gold < 40) return socket.emit('action_error', { message: msg(lang, 'need_gold_reinforce') });
         await pool.query('UPDATE users SET gold = gold - 40 WHERE telegram_id = $1', [telegram_id]);
         await pool.query(
           'UPDATE regions SET defense_power = LEAST(max_defense + 50, defense_power + 60) WHERE id = $1',
@@ -297,28 +331,27 @@ io.on('connection', (socket) => {
         return socket.emit('user_updated', updatedUser);
       }
 
-      if (!user.clan_id) {
-        return socket.emit('action_error', { message: 'انضم إلى تحالف أو أنشئ تحالفك من تبويب التحالفات لتتمكن من احتلال القلاع!' });
-      }
-
-      if (region.owner_clan_id === user.clan_id) {
-        return socket.emit('action_error', { message: 'هذه القلعة تحت سيطرة تحالفك بالفعل!' });
+      if (user.clan_id && region.owner_clan_id === user.clan_id) {
+        return socket.emit('action_error', { message: msg(lang, 'already_owned') });
       }
 
       // شرط المسار الاستراتيجي للعرش المركزي
       if (region.type === 'throne') {
+        if (!user.clan_id) {
+          return socket.emit('action_error', { message: msg(lang, 'throne_clan_req') });
+        }
         const neighbors = Array.isArray(region.neighbors) ? region.neighbors : [];
         const ownedNeighbor = await pool.query(
           'SELECT id FROM regions WHERE id = ANY($1::int[]) AND owner_clan_id = $2 LIMIT 1',
           [neighbors, user.clan_id]
         );
         if (ownedNeighbor.rowCount === 0) {
-          return socket.emit('action_error', { message: 'لا يمكنك مهاجمة العرش المركزي قبل السيطرة على قلعة مجاورة له!' });
+          return socket.emit('action_error', { message: msg(lang, 'throne_neighbor_req') });
         }
       }
 
       if (user.energy < 1) {
-        return socket.emit('action_error', { message: 'طاقتك نفدت! اشحنها مجاناً من الإمدادات أو انتظر التجدد التلقائي.' });
+        return socket.emit('action_error', { message: msg(lang, 'no_energy') });
       }
 
       let damage = user.attack_power || 25;
@@ -328,7 +361,7 @@ io.on('connection', (socket) => {
         } else if (user.gold >= 60) {
           await pool.query('UPDATE users SET gold = gold - 60 WHERE telegram_id = $1', [telegram_id]);
         } else {
-          return socket.emit('action_error', { message: 'لا تملك منجنيقاً! احصل على منجنيق مجاني من الإمدادات.' });
+          return socket.emit('action_error', { message: msg(lang, 'no_catapult') });
         }
         damage = damage * 2;
       }
@@ -346,22 +379,29 @@ io.on('connection', (socket) => {
       let captured = false;
 
       if (newDef === 0) {
-        captured = true;
-        await pool.query(
-          'UPDATE regions SET owner_clan_id = $1, defense_power = max_defense, last_captured_at = NOW() WHERE id = $2',
-          [user.clan_id, region_id]
-        );
-        await pool.query('UPDATE clans SET total_points = total_points + $1 WHERE id = $2', [region.type === 'throne' ? 100 : 30, user.clan_id]);
+        if (user.clan_id) {
+          captured = true;
+          await pool.query(
+            'UPDATE regions SET owner_clan_id = $1, defense_power = max_defense, last_captured_at = NOW() WHERE id = $2',
+            [user.clan_id, region_id]
+          );
+          await pool.query('UPDATE clans SET total_points = total_points + $1 WHERE id = $2', [region.type === 'throne' ? 100 : 30, user.clan_id]);
+        } else {
+          // اللاعب الفردي يحصل على مكافأة غارة عند كسر الأسوار
+          await pool.query('UPDATE regions SET defense_power = max_defense WHERE id = $1', [region_id]);
+          await pool.query('UPDATE users SET gold = gold + 20 WHERE telegram_id = $1', [telegram_id]);
+          socket.emit('action_notice', { message: msg(lang, 'solo_raid_bonus') });
+        }
       } else {
         await pool.query('UPDATE regions SET defense_power = $1 WHERE id = $2', [newDef, region_id]);
         if (region.owner_clan_id) {
-          notifyClanUnderAttack(region.owner_clan_id, region.name, user.first_name || 'قائد');
+          notifyClanUnderAttack(region.owner_clan_id, region.name, user.first_name || 'Commander');
         }
       }
 
       await pool.query(
         'INSERT INTO battles (region_id, attacker_user_id, attacker_clan_id, attack_type, damage_dealt, captured) VALUES ($1, $2, $3, $4, $5, $6)',
-        [region_id, telegram_id, user.clan_id, attack_type, damage, captured]
+        [region_id, telegram_id, user.clan_id || null, attack_type, damage, captured]
       );
 
       const updatedUser = await getFullUser(telegram_id);
@@ -372,7 +412,7 @@ io.on('connection', (socket) => {
       socket.emit('user_updated', updatedUser);
     } catch (err) {
       console.error('Attack Error:', err);
-      socket.emit('action_error', { message: 'حدث خطأ أثناء تنفيذ الهجوم' });
+      socket.emit('action_error', { message: msg(lang, 'attack_error') });
     }
   });
 });
