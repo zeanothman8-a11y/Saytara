@@ -2,7 +2,7 @@
 // تأكد أن ADSGRAM_BLOCK_ID يطابق رقم البلوك الخاص بالمنصة الجديدة في لوحة تحكم AdsGram
 const SERVER_URL = 'https://saytara-i4sv.onrender.com';
 const BOT_USERNAME = 'SaytaraothmanBot';
-const ADSGRAM_BLOCK_ID = '64721';
+const ADSGRAM_BLOCK_ID = '64845';
 
 const tg = window.Telegram?.WebApp;
 if (tg) {
